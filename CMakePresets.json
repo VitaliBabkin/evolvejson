@@ -1,0 +1,78 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": { "major": 3, "minor": 21, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "windows-x64-msvc-vcpkg",
+      "displayName": "Windows x64 MSVC (library only)",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+        "VCPKG_TARGET_TRIPLET": "x64-windows",
+        "EVOLVEJSON_BUILD_TESTS": "OFF"
+      }
+    },
+    {
+      "name": "windows-x64-msvc-vcpkg-tests",
+      "displayName": "Windows x64 MSVC (with tests)",
+      "inherits": "windows-x64-msvc-vcpkg",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "EVOLVEJSON_BUILD_TESTS": "ON",
+        "VCPKG_MANIFEST_FEATURES": "tests"
+      }
+    },
+    {
+      "name": "windows-x64-msvc-vcpkg-vs18",
+      "displayName": "Windows x64 MSVC VS 2026 (library only)",
+      "inherits": "windows-x64-msvc-vcpkg",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "generator": "Visual Studio 18 2026"
+    },
+    {
+      "name": "windows-x64-msvc-vcpkg-vs18-tests",
+      "displayName": "Windows x64 MSVC VS 2026 (with tests)",
+      "inherits": "windows-x64-msvc-vcpkg-tests",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "generator": "Visual Studio 18 2026"
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "windows-x64-msvc-vcpkg-tests-debug",
+      "configurePreset": "windows-x64-msvc-vcpkg-tests",
+      "configuration": "Debug"
+    },
+    {
+      "name": "windows-x64-msvc-vcpkg-tests-release",
+      "configurePreset": "windows-x64-msvc-vcpkg-tests",
+      "configuration": "Release"
+    },
+    {
+      "name": "windows-x64-msvc-vcpkg-vs18-tests-debug",
+      "configurePreset": "windows-x64-msvc-vcpkg-vs18-tests",
+      "configuration": "Debug"
+    },
+    {
+      "name": "windows-x64-msvc-vcpkg-vs18-tests-release",
+      "configurePreset": "windows-x64-msvc-vcpkg-vs18-tests",
+      "configuration": "Release"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "windows-x64-msvc-vcpkg-tests-release",
+      "configurePreset": "windows-x64-msvc-vcpkg-tests",
+      "configuration": "Release",
+      "output": { "outputOnFailure": true, "verbosity": "default" }
+    },
+    {
+      "name": "windows-x64-msvc-vcpkg-vs18-tests-release",
+      "configurePreset": "windows-x64-msvc-vcpkg-vs18-tests",
+      "configuration": "Release",
+      "output": { "outputOnFailure": true, "verbosity": "default" }
+    }
+  ]
+}

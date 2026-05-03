@@ -1,0 +1,22 @@
+# Build trees
+/build/
+/build-*/
+/out/
+
+# vcpkg
+/vcpkg_installed/
+
+# IDE
+/.vs/
+/.vscode/
+/.idea/
+*.user
+*.suo
+CMakeUserPresets.json
+
+# Claude Code local session settings
+/.claude/settings.local.json
+
+# OS
+.DS_Store
+Thumbs.db
