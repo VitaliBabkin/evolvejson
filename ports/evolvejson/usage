@@ -1,0 +1,4 @@
+The package evolvejson is header-only and provides CMake config:
+
+    find_package(evolvejson CONFIG REQUIRED)
+    target_link_libraries(main PRIVATE evolvejson::evolvejson)
