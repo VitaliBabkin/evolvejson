@@ -49,7 +49,7 @@ install(EXPORT evolvejsonTargets
 )
 
 configure_package_config_file(
-    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/evolvejsonConfig.cmake.in"
+    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/evolvejson_config.cmake.in"
     "${CMAKE_CURRENT_BINARY_DIR}/evolvejsonConfig.cmake"
     INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/evolvejson
 )

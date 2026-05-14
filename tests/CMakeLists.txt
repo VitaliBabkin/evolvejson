@@ -1,6 +1,6 @@
 find_package(GTest CONFIG REQUIRED)
 
-add_executable(evolvejson_tests TestEvolvejson.cpp)
+add_executable(evolvejson_tests test_evolvejson.cpp)
 
 target_compile_features(evolvejson_tests PRIVATE cxx_std_23)
 
