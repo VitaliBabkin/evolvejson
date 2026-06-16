@@ -413,8 +413,11 @@ public:
         }
 
         // Persist if something changed.
+        // backupBeforeMigration already snapshotted the pre-migration file, so
+        // the internal save skips backupOnSave to avoid a second (redundant and
+        // misleadingly-named) backup of the same on-disk content.
         if (res.wasRewritten && m_opts.autoRewriteOnChange) {
-            auto saveRes = save(doc);
+            auto saveRes = saveImpl(doc, /*takeBackup=*/false);
             if (!saveRes) {
                 return std::unexpected(saveRes.error());
             }
@@ -478,98 +481,7 @@ public:
     /// `applyOrderRules` flagged a logical "change" that turned out to
     /// serialise to the same bytes.
     [[nodiscard]] std::expected<void, std::string> save(const Json& j) const {
-        namespace fs = std::filesystem;
-        std::error_code ec;
-
-        // Give onBeforeSave a private mutable copy. This preserves the
-        // "caller's Json is const" contract of save() while letting hooks
-        // transform what actually lands on disk.
-        const Json* toWrite = &j;
-        Json staging;
-        if (m_beforeSave) {
-            staging = j;
-            try {
-                m_beforeSave(staging);
-            } catch (const std::exception& e) {
-                return std::unexpected(std::format("onBeforeSave threw: {}", e.what()));
-            } catch (...) {
-                return std::unexpected(std::string{ "onBeforeSave threw unknown exception" });
-            }
-            toWrite = &staging;
-        }
-
-        // Serialize once — we need the bytes both for the identical-content
-        // check and (potentially) for the actual write.
-        std::string serialized;
-        try {
-            const auto& fmt = m_opts.format;
-            serialized = toWrite->dump(fmt.indent, fmt.indentChar, fmt.ensureAscii);
-        } catch (const std::exception& e) {
-            return std::unexpected(std::format("Save error: {}", e.what()));
-        }
-
-        // Skip-if-identical: compare against current on-disk bytes. Any IO
-        // error during the read is treated as "not identical" and falls
-        // through to the normal write path so we degrade safely.
-        if (fs::exists(m_path, ec)) {
-            try {
-                std::ifstream in(m_path, std::ios::binary);
-                if (in) {
-                    std::string existing((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-                    if (existing == serialized) {
-                        return {};
-                    }
-                }
-            } catch (...) {
-                // Read failed — fall through to normal save path.
-            }
-        }
-
-        if (m_opts.backupOnSave && fs::exists(m_path, ec)) {
-            Backup backup(m_opts.backupDir, m_opts.keepBackups);
-            uint32_t ver = 0;
-            if (j.contains(m_opts.versionKey) && j[m_opts.versionKey].is_number_integer()) {
-                ver = j[m_opts.versionKey].get<uint32_t>();
-            }
-            (void) backup.snapshot(m_path, ver);
-        }
-
-        // Atomic write: serialise into <path>.tmp, flush, close, then
-        // rename onto the target. On POSIX, rename() is atomic; on
-        // Windows, fs::rename delegates to MoveFileExW with
-        // MOVEFILE_REPLACE_EXISTING which is atomic from the filesystem's
-        // point of view. A crash or write-failure mid-dump therefore
-        // leaves the original file untouched.
-        fs::path tmpPath = m_path;
-        tmpPath += ".tmp";
-
-        try {
-            std::ofstream out(tmpPath, std::ios::trunc | std::ios::binary);
-            if (!out) {
-                return std::unexpected(std::format("Cannot write config file: {}", tmpPath.string()));
-            }
-            // Turn silent stream failures (badbit / failbit) into exceptions
-            // so ENOSPC / quota / disk-full errors propagate instead of
-            // silently producing a truncated file.
-            out.exceptions(std::ios::failbit | std::ios::badbit);
-            out << serialized;
-            out.flush();
-            out.close();
-        } catch (const std::exception& e) {
-            std::error_code rmec;
-            fs::remove(tmpPath, rmec);
-            return std::unexpected(std::format("Save error: {}", e.what()));
-        }
-
-        std::error_code renameEc;
-        fs::rename(tmpPath, m_path, renameEc);
-        if (renameEc) {
-            std::error_code rmec;
-            fs::remove(tmpPath, rmec);
-            return std::unexpected(std::format("Atomic replace failed: {} ({})", m_path.string(), renameEc.message()));
-        }
-
-        return {};
+        return saveImpl(j, m_opts.backupOnSave);
     }
 
     [[nodiscard]] const std::filesystem::path& path() const noexcept {
@@ -682,6 +594,106 @@ public:
     /// @}
 
 private:
+    /// Implementation shared by the public save() and the internal autoRewriteOnChange path.
+    /// `takeBackup` controls whether a backupOnSave snapshot is taken before writing;
+    /// the internal path passes false because backupBeforeMigration already snapshotted
+    /// the pre-migration file — a second snapshot of the same on-disk content would be
+    /// redundant and misleadingly named (version from j ≠ version currently on disk).
+    [[nodiscard]] std::expected<void, std::string> saveImpl(const Json& j, bool takeBackup) const {
+        namespace fs = std::filesystem;
+        std::error_code ec;
+
+        // Give onBeforeSave a private mutable copy. This preserves the
+        // "caller's Json is const" contract of save() while letting hooks
+        // transform what actually lands on disk.
+        const Json* toWrite = &j;
+        Json staging;
+        if (m_beforeSave) {
+            staging = j;
+            try {
+                m_beforeSave(staging);
+            } catch (const std::exception& e) {
+                return std::unexpected(std::format("onBeforeSave threw: {}", e.what()));
+            } catch (...) {
+                return std::unexpected(std::string{ "onBeforeSave threw unknown exception" });
+            }
+            toWrite = &staging;
+        }
+
+        // Serialize once — we need the bytes both for the identical-content
+        // check and (potentially) for the actual write.
+        std::string serialized;
+        try {
+            const auto& fmt = m_opts.format;
+            serialized = toWrite->dump(fmt.indent, fmt.indentChar, fmt.ensureAscii);
+        } catch (const std::exception& e) {
+            return std::unexpected(std::format("Save error: {}", e.what()));
+        }
+
+        // Skip-if-identical: compare against current on-disk bytes. Any IO
+        // error during the read is treated as "not identical" and falls
+        // through to the normal write path so we degrade safely.
+        if (fs::exists(m_path, ec)) {
+            try {
+                std::ifstream in(m_path, std::ios::binary);
+                if (in) {
+                    std::string existing((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+                    if (existing == serialized) {
+                        return {};
+                    }
+                }
+            } catch (...) {
+                // Read failed — fall through to normal save path.
+            }
+        }
+
+        if (takeBackup && fs::exists(m_path, ec)) {
+            Backup backup(m_opts.backupDir, m_opts.keepBackups);
+            uint32_t ver = 0;
+            if (j.contains(m_opts.versionKey) && j[m_opts.versionKey].is_number_integer()) {
+                ver = j[m_opts.versionKey].get<uint32_t>();
+            }
+            (void) backup.snapshot(m_path, ver);
+        }
+
+        // Atomic write: serialise into <path>.tmp, flush, close, then
+        // rename onto the target. On POSIX, rename() is atomic; on
+        // Windows, fs::rename delegates to MoveFileExW with
+        // MOVEFILE_REPLACE_EXISTING which is atomic from the filesystem's
+        // point of view. A crash or write-failure mid-dump therefore
+        // leaves the original file untouched.
+        fs::path tmpPath = m_path;
+        tmpPath += ".tmp";
+
+        try {
+            std::ofstream out(tmpPath, std::ios::trunc | std::ios::binary);
+            if (!out) {
+                return std::unexpected(std::format("Cannot write config file: {}", tmpPath.string()));
+            }
+            // Turn silent stream failures (badbit / failbit) into exceptions
+            // so ENOSPC / quota / disk-full errors propagate instead of
+            // silently producing a truncated file.
+            out.exceptions(std::ios::failbit | std::ios::badbit);
+            out << serialized;
+            out.flush();
+            out.close();
+        } catch (const std::exception& e) {
+            std::error_code rmec;
+            fs::remove(tmpPath, rmec);
+            return std::unexpected(std::format("Save error: {}", e.what()));
+        }
+
+        std::error_code renameEc;
+        fs::rename(tmpPath, m_path, renameEc);
+        if (renameEc) {
+            std::error_code rmec;
+            fs::remove(tmpPath, rmec);
+            return std::unexpected(std::format("Atomic replace failed: {} ({})", m_path.string(), renameEc.message()));
+        }
+
+        return {};
+    }
+
     /// Call `dumpMasked` using the configured `secretKeys`. Handles the
     /// std::string → std::string_view span conversion in one place.
     [[nodiscard]] std::string maskedDump(const Json& j, const FormatOptions& fmt) const {

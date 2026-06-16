@@ -318,6 +318,32 @@ TEST(Evolvejson_Backup, SnapshotCreatedBeforeMigration)
     EXPECT_FALSE(backupContent.contains("new"));
 }
 
+// Regression: during migration + autoRewriteOnChange, only ONE backup should
+// be created (from backupBeforeMigration). The internal save() must NOT take
+// a second, spuriously-named backup of the same pre-migration file.
+TEST(Evolvejson_Backup, NoSpuriousBackupFromAutoRewriteAfterMigration)
+{
+    ScopedTempDir dir;
+    const auto cfgPath = dir.file("config.json");
+    writeFile(cfgPath, R"({ "Version": 1, "x": 1 })");
+
+    ConfigFile cfg{ cfgPath, /*targetVersion=*/2 };
+    cfg.addMigration(1, 2, "bump", [](Json& j) { j["x"] = 2; });
+
+    auto res = cfg.load();
+    ASSERT_TRUE(res.has_value()) << res.error();
+
+    // Count ALL .bak files in the directory — must be exactly 1.
+    int bakCount = 0;
+    for (const auto& e : fs::directory_iterator(dir.path)) {
+        if (e.path().filename().string().find(".bak") != std::string::npos) {
+            ++bakCount;
+        }
+    }
+    EXPECT_EQ(bakCount, 1) << "Expected exactly one pre-migration backup; "
+                              "a second spurious backup from autoRewriteOnChange was created";
+}
+
 TEST(Evolvejson_Backup, SuffixAppendedWhenSameVersionAlreadyBackedUp)
 {
     ScopedTempDir dir;
