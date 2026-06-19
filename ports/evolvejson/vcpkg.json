@@ -1,6 +1,6 @@
 {
   "name": "evolvejson",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Header-only C++23 library for versioned JSON config files: schema migrations, atomic writes, versioned backups, key masking. Single dependency: nlohmann-json.",
   "homepage": "https://github.com/VitaliBabkin/evolvejson",
   "license": "MIT",
