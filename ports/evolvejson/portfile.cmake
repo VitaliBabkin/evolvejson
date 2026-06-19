@@ -1,8 +1,8 @@
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO            VitaliBabkin/evolvejson
-    REF             v0.1.0
-    SHA512          c3a3ad7f709122a5039e53db0449fd14271efcff93c8027e6047cb0d7808c30592d923357ef7cabd40e226010e52ed4882b937e501d939ff2036c398c6e46672
+    REF             v0.1.1
+    SHA512          1e71d8b24c8df12e6385a0e8da1d3e407caefff4ab8794cd74bb44f71a44995c41374c3fcb1de7a94c1e3da179676265bf8fece02a232b102eb795a024734641
     HEAD_REF        main
 )
 
