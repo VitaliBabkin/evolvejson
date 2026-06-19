@@ -1,4 +1,13 @@
 ---
+# Canonical .clang-format for VB C++ projects (storm-aggregator, stormfix,
+# storm-gateway, erm-cpp, storm-log).
+#
+# Source baseline: StormGateway/.clang-format (production, 2026-05-12).
+# Style guide:     ~/.claude/commands/cpp-style.md
+#
+# Copy this file to the root of each C++ project. Do not drift per-project
+# without updating this template — that is the whole point of having one.
+
 Language: Cpp
 BasedOnStyle: LLVM
 Standard: Latest
@@ -14,6 +23,7 @@ NamespaceIndentation: None
 IndentCaseLabels: true
 IndentCaseBlocks: true
 
+# K&R braces: `} else {` on one line. No exceptions.
 BreakBeforeBraces: Attach
 AllowShortBlocksOnASingleLine: Never
 AllowShortCaseLabelsOnASingleLine: false
@@ -35,6 +45,7 @@ SpaceAfterCStyleCast: true
 PointerAlignment: Left
 ReferenceAlignment: Left
 
+# Continuation lines aligned with the opening `(` — cpp-style.md §Formatting.
 AlignAfterOpenBracket: Align
 BinPackArguments: false
 BinPackParameters: false
@@ -45,7 +56,8 @@ BreakConstructorInitializersBeforeComma: false
 AllowAllArgumentsOnNextLine: true
 AllowAllParametersOfDeclarationOnNextLine: true
 
-SortIncludes: true
+# Do not reorder includes — cpp-style.md §"Include order".
+SortIncludes: false
 IncludeBlocks: Preserve
 
 EmptyLineBeforeAccessModifier: LogicalBlock
@@ -54,13 +66,29 @@ MaxEmptyLinesToKeep: 1
 
 Cpp11BracedListStyle: false
 
+# Align consecutive member declarations into columns. Matches the example
+# in cpp-style.md §"Member initialization":
+#   IMTReportAPI*      m_api{};
+#   UINT               m_count{};
+#   std::unique_ptr<X> m_x;
 AlignConsecutiveDeclarations:
-  Enabled: false
+  Enabled: true
   AcrossEmptyLines: false
-  AcrossComments: false
+  AcrossComments: true
+
+# Align consecutive `= delete;` / `= default;` / `= value;` blocks, e.g.
+#   TextLogger(const TextLogger&)            = delete;
+#   TextLogger& operator=(const TextLogger&) = delete;
+AlignConsecutiveAssignments:
+  Enabled: true
+  AcrossEmptyLines: false
+  AcrossComments: true
+
 ReflowComments: false
 
+# Trailing `///<` Doxygen comments line up in a column.
 AlignTrailingComments: true
 AlignEscapedNewlines: Left
 
+# Blank line between function definitions.
 SeparateDefinitionBlocks: Always
